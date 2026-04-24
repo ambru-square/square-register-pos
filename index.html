@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Square Register POS</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #1a1a1a; background: #f5f5f5; user-select: none; -webkit-user-select: none;
+    display: flex; flex-direction: column;
+  }
+  button { font-family: inherit; cursor: pointer; border: none; background: none; -webkit-tap-highlight-color: transparent; transition: transform 150ms ease, background 150ms ease, box-shadow 150ms ease, border-color 150ms ease, opacity 150ms ease; }
+  button:active { transform: scale(0.97); }
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-thumb { background: #d0d0d0; border-radius: 2px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* === TOP BAR === */
+  .top-bar {
+    height: 44px; min-height: 44px; background: #0d0d1a; display: flex; align-items: center;
+    justify-content: space-between; padding: 0 16px; color: #fff; flex-shrink: 0;
+    border-bottom: 1px solid #2a2a3e;
+  }
+  .top-bar-left { display: flex; align-items: center; gap: 10px; }
+  .square-logo { width: 22px; height: 22px; border: 2.5px solid #fff; border-radius: 4px; flex-shrink: 0; }
+  .store-name { font-size: 14px; font-weight: 600; letter-spacing: 0.2px; }
+  .online-dot { width: 7px; height: 7px; background: #00c853; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 4px rgba(0,200,83,0.5); }
+  .top-bar-center { display: flex; align-items: center; gap: 10px; }
+  .top-bar-center-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; }
+  .top-bar-center-icon:hover { background: rgba(255,255,255,0.1); }
+  .top-bar-center-icon svg { width: 18px; height: 18px; fill: #aaa; }
+  .top-bar-right { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #aaa; }
+  .top-bar-right .clock { font-variant-numeric: tabular-nums; color: #fff; font-weight: 500; font-size: 13px; }
+  .top-bar-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; }
+  .top-bar-icon:hover { background: rgba(255,255,255,0.1); }
+  .top-bar-icon svg { width: 16px; height: 16px; fill: #aaa; }
+
+  /* === MAIN LAYOUT === */
+  .main-layout { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+
+  /* === LEFT KEYPAD PANEL === */
+  .left-panel {
+    width: 240px; flex-shrink: 0; background: #fff; display: flex;
+    flex-direction: column; border-right: 1px solid #e0e0e0;
+  }
+  .keypad-header {
+    display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px;
+    border-bottom: 1px solid #f0f0f0; flex-shrink: 0;
+  }
+  .keypad-close-btn {
+    width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center;
+    justify-content: center; font-size: 16px; color: #999; font-weight: 500;
+  }
+  .keypad-close-btn:hover { background: #f0f0f0; color: #666; }
+  .keypad-header-title { font-size: 15px; font-weight: 700; color: #1a1a1a; }
+  .keypad-display-wrap {
+    margin: 10px 12px 8px; border: 1.5px solid #e0e0e0; border-radius: 8px;
+    padding: 10px 14px; background: #fff;
+  }
+  .keypad-display-value {
+    font-size: 28px; font-weight: 700; color: #1a1a1a; text-align: right;
+    font-variant-numeric: tabular-nums; min-height: 34px; line-height: 34px;
+  }
+  .calc-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 6px 12px; flex-shrink: 0;
+  }
+  .calc-btn {
+    height: 52px; border-radius: 8px; font-size: 17px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 120ms ease;
+  }
+  .calc-btn.num { background: #f0f0f0; color: #1a1a1a; }
+  .calc-btn.num:hover { background: #e4e4e4; }
+  .calc-btn.op { background: #fff; color: #1a1a1a; border: 1px solid #e0e0e0; }
+  .calc-btn.op:hover { background: #f5f5f5; }
+  .calc-btn.func { background: #f0f0f0; color: #666; font-size: 14px; font-weight: 600; }
+  .calc-btn.func:hover { background: #e4e4e4; }
+  .calc-btn.equals { background: #333; color: #fff; font-weight: 700; }
+  .calc-btn.equals:hover { background: #444; }
+  .calc-btn.zero { grid-column: span 1; }
+  .calc-btn.backspace-btn svg { width: 20px; height: 20px; fill: #666; }
+  .add-custom-btn {
+    margin: 6px 12px 10px; padding: 11px; background: #f5f5f5;
+    border: 1px solid #e0e0e0; border-radius: 8px; font-size: 13px; font-weight: 600;
+    color: #555; text-align: center; flex-shrink: 0;
+  }
+  .add-custom-btn:hover { background: #ebebeb; border-color: #ccc; }
+  .left-panel-footer {
+    margin-top: auto; padding: 10px; display: flex; align-items: center; justify-content: center;
+  }
+  .gear-icon { width: 20px; height: 20px; fill: #aaa; cursor: pointer; transition: fill 150ms ease; }
+  .gear-icon:hover { fill: #666; }
+
+  /* === CENTER PANEL — single unified surface === */
+  .center-panel {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f5f5f5; min-width: 0;
+  }
+  .center-top { flex-shrink: 0; padding: 0; display: none; }
+  .center-content { flex: 1; overflow-y: auto; padding: 12px 14px; min-height: 0; }
+  .center-bottom-actions { display: none; }
+
+  /* Groups View - 4 columns, flat muted tiles */
+  .groups-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .group-card {
+    border-radius: 10px; overflow: hidden; cursor: pointer;
+    transition: transform 100ms ease;
+    position: relative; min-height: 68px; padding: 10px 12px;
+    display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .group-card:hover { transform: translateY(-1px); }
+  .group-card:active { transform: scale(0.97); }
+  .group-card-icon {
+    position: absolute; top: 8px; left: 10px; font-size: 16px; opacity: 0.55;
+    filter: none;
+  }
+  .group-card-name {
+    font-size: 13px; font-weight: 600; color: #fff; line-height: 1.2;
+  }
+  .group-card-count {
+    font-size: 10px; font-weight: 500; color: rgba(255,255,255,0.65); margin-top: 1px;
+  }
+
+  /* Action tiles — 3 hierarchy levels, same grid rhythm */
+  .action-tiles-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px;
+  }
+  .action-tile {
+    border-radius: 10px; min-height: 68px; cursor: pointer; position: relative;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 10px 12px; overflow: hidden;
+    background: #eaeaea;
+    transition: transform 100ms ease;
+  }
+  .action-tile:hover { transform: translateY(-1px); }
+  .action-tile:active { transform: scale(0.97); }
+  .action-tile-icon {
+    position: absolute; top: 8px; left: 10px; font-size: 16px; opacity: 0.45;
+    line-height: 1;
+  }
+  .action-tile-label { font-size: 13px; font-weight: 600; color: #444; line-height: 1.2; }
+  .action-tile-sub { font-size: 10px; font-weight: 500; color: rgba(0,0,0,0.35); margin-top: 1px; }
+
+  /* PRIMARY — dark (Prix Fixe, Pay) */
+  .action-tile.featured {
+    background: #1a1a1a;
+  }
+  .action-tile.featured:hover { background: #2a2a2a; }
+  .action-tile.featured .action-tile-icon { filter: brightness(0) invert(1); opacity: 0.55; }
+  .action-tile.featured .action-tile-label { color: #fff; }
+  .action-tile.featured .action-tile-sub { color: rgba(255,255,255,0.55); }
+
+  /* SECONDARY — standard actions (Service charge, Move, Comp, Split) */
+  .action-tile.secondary { background: #e8e8e8; }
+  .action-tile.secondary:hover { background: #e0e0e0; }
+
+  /* TERTIARY — low emphasis (Eat in, Takeaway, Custom qty) */
+  .action-tile.tertiary { background: #f2f2f2; }
+  .action-tile.tertiary:hover { background: #eaeaea; }
+  .action-tile.tertiary .action-tile-label { color: #666; }
+  .action-tile.tertiary .action-tile-icon { opacity: 0.35; }
+
+  /* Items View */
+  .items-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .back-btn {
+    width: 32px; height: 32px; border-radius: 8px; background: transparent;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .back-btn svg { width: 18px; height: 18px; fill: #333; }
+  .back-btn:hover { background: #eee; }
+  .items-header h2 { font-size: 15px; font-weight: 600; }
+  .items-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .item-card {
+    padding: 12px; border: 1px solid #e5e5e5; border-radius: 10px; cursor: pointer;
+    background: #fff; transition: all 100ms ease; position: relative;
+  }
+  .item-card:hover { border-color: #ccc; }
+  .item-card:active { transform: scale(0.97); }
+  .item-card .item-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; line-height: 1.3; }
+  .item-card .item-price { font-size: 13px; font-weight: 500; color: #888; }
+
+  /* === SET MENU FLOW === */
+  .set-menu-flow { display: flex; flex-direction: column; height: 100%; }
+  .set-menu-top-bar {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-shrink: 0;
+  }
+  .sm-cancel-top {
+    font-size: 13px; color: #999; font-weight: 600; padding: 8px 12px; border-radius: 6px;
+  }
+  .sm-cancel-top:hover { color: #666; background: #f0f0f0; }
+  .sm-title-area { text-align: center; }
+  .sm-title-area h2 { font-size: 18px; font-weight: 800; margin-bottom: 2px; }
+  .sm-title-area .price-tag {
+    display: inline-block; font-size: 15px; color: #fff; font-weight: 700;
+    background: #1a1a1a; padding: 3px 14px; border-radius: 16px;
+  }
+  .sm-spacer { width: 60px; }
+  .stepper {
+    display: flex; align-items: flex-start; justify-content: center; gap: 0; margin-bottom: 20px; flex-shrink: 0;
+    padding: 0 20px;
+  }
+  .step { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 70px; }
+  .step-circle {
+    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 14px; font-weight: 700; border: 2.5px solid #ddd;
+    color: #bbb; background: #fff; transition: all 200ms ease;
+  }
+  .step-circle svg { width: 16px; height: 16px; fill: #fff; }
+  .step.active .step-circle { border-color: #1a1a1a; background: #1a1a1a; color: #fff; }
+  .step.completed .step-circle { border-color: #4CAF50; background: #4CAF50; color: #fff; }
+  .step-label { font-size: 11px; font-weight: 600; color: #bbb; text-align: center; }
+  .step.active .step-label { color: #1a1a1a; }
+  .step.completed .step-label { color: #4CAF50; }
+  .step-line-wrap { display: flex; align-items: center; padding-top: 16px; }
+  .step-line { width: 50px; height: 2.5px; background: #e0e0e0; border-radius: 2px; transition: background 200ms ease; }
+  .step-line.completed { background: #4CAF50; }
+  .set-menu-items { flex: 1; overflow-y: auto; min-height: 0; }
+  .set-menu-step-label { font-size: 16px; font-weight: 700; margin-bottom: 12px; flex-shrink: 0; }
+  .sm-confirm { display: flex; flex-direction: column; align-items: center; padding: 20px 0; flex: 1; }
+  .sm-confirm h3 { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+  .sm-confirm-list { width: 100%; max-width: 400px; background: #fff; border-radius: 10px; border: 1px solid #e0e0e0; overflow: hidden; margin-bottom: 20px; }
+  .sm-confirm-item { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+  .sm-confirm-item:last-child { border-bottom: none; }
+  .sm-confirm-item .sm-step-label { font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; width: 70px; flex-shrink: 0; }
+  .sm-confirm-item .sm-item-name { font-weight: 600; }
+  .sm-confirm-add-btn {
+    padding: 14px 40px; border-radius: 10px; font-size: 16px; font-weight: 700;
+    background: #1a1a1a; color: #fff; transition: all 150ms ease;
+  }
+  .sm-confirm-add-btn:hover { background: #333; }
+
+  /* Set menu confirmation choice buttons */
+  .sm-choice-row {
+    display: flex; gap: 12px; width: 100%; max-width: 440px; margin-top: 16px;
+  }
+  .sm-choice-btn {
+    flex: 1; padding: 16px 12px; border-radius: 12px; font-size: 14px; font-weight: 600;
+    text-align: center; cursor: pointer; transition: all 150ms ease;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .sm-choice-btn .sm-choice-icon { font-size: 24px; }
+  .sm-choice-btn .sm-choice-sub { font-size: 11px; font-weight: 400; opacity: 0.7; }
+  .sm-choice-btn.primary {
+    background: #1a1a1a; color: #fff; border: 2px solid #1a1a1a;
+  }
+  .sm-choice-btn.primary:hover { background: #333; border-color: #333; }
+  .sm-choice-btn.secondary {
+    background: #fff; color: #333; border: 2px solid #e0e0e0;
+  }
+  .sm-choice-btn.secondary:hover { background: #f5f5f5; }
+
+  /* === RIGHT PANEL — COURSING === */
+  .right-panel {
+    width: 320px; flex-shrink: 0; background: #fff; border-left: 1px solid #eaeaea;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden; height: 100%;
+  }
+  .right-header {
+    background: #fff; padding: 12px 16px 0; flex-shrink: 0; border-bottom: 1px solid #eee;
+  }
+  .right-header-top {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+  }
+  .right-header-title { font-size: 16px; font-weight: 700; }
+  .right-header-icon {
+    width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center;
+    justify-content: center;
+  }
+  .right-header-icon:hover { background: #f0f0f0; }
+  .right-header-icon svg { width: 18px; height: 18px; fill: #888; }
+  .right-tabs { display: flex; gap: 0; padding-bottom: 0; }
+  .right-tab {
+    padding: 6px 0; margin-right: 16px; text-align: left; font-size: 13px; font-weight: 500;
+    color: #888; border-bottom: 2px solid transparent; transition: all 150ms ease;
+  }
+  .right-tab.active { color: #1a1a1a; font-weight: 700; border-bottom-color: #1a1a1a; }
+  .right-tab:hover:not(.active) { color: #555; }
+  .course-list {
+    flex: 1 1 0; overflow-y: auto; padding: 10px 10px; min-height: 0;
+    display: flex; flex-direction: column; gap: 8px;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  }
+  .course-block {
+    background: #fff; border: 1px solid #eaeaea; border-radius: 8px; overflow: hidden;
+    flex-shrink: 0; transition: all 150ms ease; position: relative;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .course-block.active-course {
+    border-color: #d0d0d0; background: #fafafa;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .course-block.active-course::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;
+    background: #1a1a1a; border-radius: 0 2px 2px 0; z-index: 1;
+  }
+  .course-block-header {
+    display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .course-block-left {
+    display: flex; flex-direction: column; cursor: pointer; flex: 1; min-width: 0;
+    padding: 1px 0;
+  }
+  .course-block-left:hover .course-block-name { color: #444; }
+  .course-block-name { font-size: 14px; font-weight: 600; color: #1a1a1a; transition: color 100ms ease; }
+  .course-block-status { font-size: 11px; color: #8a8a8a; font-weight: 500; margin-top: 1px; }
+  .course-active-badge {
+    display: none; font-size: 9px; font-weight: 600; color: #777; background: #ebebeb;
+    border-radius: 3px; padding: 1px 5px; margin-top: 2px; align-self: flex-start;
+    text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .course-block.active-course .course-active-badge { display: inline-block; }
+  .course-header-actions { display: flex; align-items: center; gap: 4px; }
+  .fire-all-btn { display: none; }
+  .course-menu-btn {
+    width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 20px; color: #999; letter-spacing: 1px;
+  }
+  .course-menu-btn:hover { background: #f0f0f0; }
+
+  /* 3-dot popover menu */
+  .course-popover-backdrop {
+    position: fixed; inset: 0; z-index: 9998; background: transparent;
+  }
+  .course-popover {
+    position: fixed; z-index: 9999;
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.08);
+    min-width: 170px; padding: 6px 0;
+    opacity: 0; pointer-events: none;
+    transform: scale(0.95) translateY(-4px);
+    transform-origin: top right;
+    transition: opacity 100ms ease, transform 100ms ease;
+  }
+  .course-popover.open { opacity: 1; pointer-events: auto; transform: scale(1) translateY(0); }
+  .course-popover-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 11px 16px; font-size: 14px; font-weight: 500; color: #333;
+    text-align: left; border: none; background: none; cursor: pointer;
+    transition: background 100ms ease;
+  }
+  .course-popover-item:first-child { border-radius: 12px 12px 0 0; }
+  .course-popover-item:last-child { border-radius: 0 0 12px 12px; }
+  .course-popover-item:hover { background: #f5f5f5; }
+  .course-popover-item:active { background: #eee; }
+  .course-popover-item svg { width: 17px; height: 17px; flex-shrink: 0; fill: #555; }
+  .course-popover-item.danger { color: #d32f2f; }
+  .course-popover-item.danger svg { fill: #d32f2f; }
+  .course-popover-item.disabled { opacity: 0.35; pointer-events: none; }
+  .course-popover-divider { height: 1px; background: #eee; margin: 4px 0; }
+  .course-items-list { padding: 0; }
+  .course-item-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 12px; border-bottom: 1px solid #f4f4f4; font-size: 13px;
+    transition: opacity 150ms ease; min-height: 36px;
+  }
+  .course-item-row:last-child { border-bottom: none; }
+  .course-item-row.held { opacity: 0.45; }
+  .course-item-row.sent-item { background: #fafcfa; }
+  .course-item-left { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+  .course-item-name { font-weight: 500; color: #2a2a2a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .course-item-qty { font-size: 9px; color: #fff; font-weight: 700; min-width: 16px; height: 16px; background: #555; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0 3px; }
+  .set-menu-tag { font-size: 7px; font-weight: 500; color: #bbb; background: #f5f5f5; border-radius: 3px; padding: 1px 4px; flex-shrink: 0; white-space: nowrap; letter-spacing: 0.3px; }
+  .course-item-price { font-size: 12px; font-weight: 500; color: #666; white-space: nowrap; margin-left: 8px; font-variant-numeric: tabular-nums; }
+  .course-item-price.incl { color: #c0c0c0; font-style: normal; font-weight: 400; font-size: 11px; }
+  /* Set menu parent — visually distinct */
+  .course-item-row.set-parent { border-bottom: none; padding-bottom: 1px; }
+  .course-item-row.set-parent .course-item-name { font-weight: 600; color: #1a1a1a; }
+  .course-item-row.set-parent .course-item-price { font-weight: 600; color: #1a1a1a; }
+  /* Set menu children — indented with guide line */
+  .course-item-row.set-child { padding-left: 22px; position: relative; }
+  .course-item-row.set-child::before {
+    content: ''; position: absolute; left: 12px; top: 0; bottom: 0; width: 1.5px;
+    background: #e8e8e8; border-radius: 1px;
+  }
+  .course-item-row.set-child .course-item-name { color: #888; font-weight: 400; font-size: 12px; }
+  .course-item-row.set-child-last::before { bottom: 50%; }
+  .course-item-actions { display: flex; align-items: center; gap: 3px; margin-left: 4px; flex-shrink: 0; }
+
+  /* === PILL TOGGLE: Fire / Hold === */
+  .fire-hold-pill {
+    display: inline-flex; align-items: center; height: 30px; border-radius: 15px;
+    background: #f0f0f0; border: 1.5px solid #e0e0e0; overflow: hidden; flex-shrink: 0;
+    transition: all 150ms ease;
+  }
+  .fire-hold-pill .pill-btn {
+    width: 34px; height: 100%; display: flex; align-items: center; justify-content: center;
+    border: none; background: transparent; cursor: pointer; position: relative;
+    transition: all 150ms ease; padding: 0;
+  }
+  .fire-hold-pill .pill-btn svg { width: 16px; height: 16px; transition: all 150ms ease; }
+
+  /* Fire side — keep orange for functional fire icon */
+  .fire-hold-pill .pill-fire svg { fill: #ccc; }
+  .fire-hold-pill.state-fire .pill-fire svg { fill: #FF6C00; }
+  .fire-hold-pill.state-fire .pill-fire { background: #FFF3E6; }
+
+  /* Hold side */
+  .fire-hold-pill .pill-hold svg { fill: #d0d0d0; }
+  .fire-hold-pill.state-hold .pill-hold svg { fill: #c62828; }
+  .fire-hold-pill.state-hold .pill-hold { background: #f5e5e5; }
+
+  .fire-hold-pill .pill-divider {
+    width: 1px; height: 16px; background: #ddd; flex-shrink: 0;
+  }
+
+  /* === COURSE-LEVEL FIRE/HOLD PILL (header) === */
+  .course-fire-hold-pill {
+    display: inline-flex; align-items: center; height: 26px; border-radius: 13px;
+    background: #f0f0f0; border: 1.5px solid #e0e0e0; overflow: hidden; flex-shrink: 0;
+  }
+  .course-fire-hold-pill .cpill-btn {
+    width: 30px; height: 100%; display: flex; align-items: center; justify-content: center;
+    border: none; background: transparent; cursor: pointer; padding: 0;
+    transition: all 150ms ease;
+  }
+  .course-fire-hold-pill .cpill-btn svg { width: 13px; height: 13px; transition: all 150ms ease; }
+  .course-fire-hold-pill .cpill-fire svg { fill: #ccc; }
+  .course-fire-hold-pill .cpill-hold svg { fill: #ccc; }
+  /* Keep orange for fire icons — functional */
+  .course-fire-hold-pill.cstate-fire .cpill-fire svg { fill: #FF6C00; }
+  .course-fire-hold-pill.cstate-fire .cpill-fire { background: #FFF3E6; }
+  .course-fire-hold-pill.cstate-hold .cpill-hold svg { fill: #d32f2f; }
+  .course-fire-hold-pill.cstate-hold .cpill-hold { background: #fdeaea; }
+  .course-fire-hold-pill .cpill-divider { width: 1px; height: 14px; background: #ddd; flex-shrink: 0; }
+  .course-item-more {
+    width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 16px; color: #999; flex-shrink: 0;
+    letter-spacing: 0.5px;
+  }
+  .course-item-more:hover { background: #f0f0f0; }
+
+  /* Item popover */
+  .item-popover {
+    position: fixed; z-index: 9999;
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.08);
+    min-width: 180px; padding: 6px 0;
+    opacity: 0; pointer-events: none;
+    transform: scale(0.95) translateY(-4px);
+    transform-origin: top right;
+    transition: opacity 100ms ease, transform 100ms ease;
+  }
+  .item-popover.open { opacity: 1; pointer-events: auto; transform: scale(1) translateY(0); }
+  .item-popover-header {
+    padding: 8px 14px 6px; font-size: 12px; font-weight: 700; color: #999;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .item-popover-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 10px 14px; font-size: 14px; font-weight: 500; color: #333;
+    text-align: left; border: none; background: none; cursor: pointer;
+    transition: background 100ms ease;
+  }
+  .item-popover-item:hover { background: #f5f5f5; }
+  .item-popover-item:active { background: #eee; }
+  .item-popover-item svg { width: 16px; height: 16px; flex-shrink: 0; fill: #555; }
+  .item-popover-item.danger { color: #d32f2f; }
+  .item-popover-item.danger svg { fill: #d32f2f; }
+  .item-popover-item.active-course { color: #1a1a1a; font-weight: 700; }
+  .item-popover-item.active-course svg { fill: #1a1a1a; }
+  .item-popover-divider { height: 1px; background: #eee; margin: 4px 0; }
+
+  .course-empty { padding: 6px 12px; text-align: center; font-size: 11px; color: #c5c5c5; font-weight: 400; }
+
+  .right-footer { flex: 0 0 auto; background: #fff; border-top: 1px solid #eaeaea; padding: 10px 12px; }
+  .right-totals { padding-bottom: 6px; margin-bottom: 8px; }
+  .right-total-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 12px; color: #8a8a8a; font-variant-numeric: tabular-nums; }
+  .right-total-row.total { font-size: 16px; font-weight: 700; color: #1a1a1a; padding-top: 6px; border-top: 1px solid #eaeaea; margin-top: 4px; }
+  .right-btn-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .right-btn {
+    flex: 1; padding: 0; height: 38px; border-radius: 20px; font-size: 13px; font-weight: 500;
+    text-align: center; transition: all 150ms ease; display: flex; align-items: center; justify-content: center;
+  }
+  .right-btn.outline { border: 1px solid #ddd; color: #1a1a1a; background: #fff; }
+  .right-btn.outline:hover { background: #f5f5f5; }
+  .right-btn.pay { border: none; color: #fff; background: #1a1a1a; font-weight: 600; }
+  .right-btn.pay:hover { background: #333; }
+  .right-btn.pay:disabled { opacity: 0.25; cursor: not-allowed; transform: none !important; }
+  .send-btn {
+    width: 100%; height: 42px; border-radius: 8px; font-size: 14px; font-weight: 600;
+    background: #555; color: #fff; text-align: center; display: flex; align-items: center; justify-content: center;
+  }
+  .send-btn:hover { background: #444; }
+
+  /* === BOTTOM NAV === */
+  .bottom-nav {
+    height: 56px; min-height: 56px; background: #fff; border-top: 1px solid #e0e0e0;
+    display: flex; align-items: center; justify-content: space-around; flex-shrink: 0;
+    padding: 0 8px;
+  }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 6px 14px; position: relative; border-radius: 8px; height: 46px; min-width: 56px;
+  }
+  .nav-item:hover:not(.active) { background: #f5f5f5; }
+  .nav-item.active { background: #2a2a2a; border-radius: 8px; }
+  .nav-item.active .nav-label { color: #fff; }
+  .nav-item.active .nav-icon svg { fill: #fff; }
+  .nav-icon { display: flex; align-items: center; justify-content: center; }
+  .nav-icon svg { width: 18px; height: 18px; }
+  .nav-label { font-size: 10px; font-weight: 600; white-space: nowrap; }
+  .nav-item:not(.active) .nav-icon svg { fill: #999; }
+  .nav-item:not(.active) .nav-label { color: #999; }
+  .nav-avatar {
+    width: 22px; height: 22px; border-radius: 50%; background: #FF6C00; display: flex;
+    align-items: center; justify-content: center; font-size: 9px; font-weight: 700;
+    color: #fff; flex-shrink: 0; letter-spacing: 0.3px;
+  }
+  .nav-item.active .nav-avatar { background: rgba(255,255,255,0.2); }
+
+  /* === COURSE SELECTION MODAL === */
+  .course-modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none;
+    align-items: center; justify-content: center; z-index: 1000;
+  }
+  .course-modal-overlay.show { display: flex; }
+  .course-modal {
+    background: #fff; border-radius: 16px; padding: 24px; width: 320px;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.25);
+  }
+  .course-modal h3 { font-size: 18px; font-weight: 700; margin-bottom: 4px; text-align: center; }
+  .course-modal .course-modal-item { font-size: 13px; color: #888; text-align: center; margin-bottom: 16px; }
+  .course-modal-btns { display: flex; flex-direction: column; gap: 10px; }
+  .course-modal-btn {
+    width: 100%; height: 48px; border-radius: 8px; font-size: 14px; font-weight: 600;
+    background: #fff; color: #1a1a1a; text-align: center; border: 1px solid #ddd;
+    transition: all 150ms ease; display: flex; align-items: center; justify-content: center;
+  }
+  .course-modal-btn:hover { background: #f5f5f5; }
+  .course-modal-btn:active { transform: scale(0.97); }
+  .course-modal-cancel {
+    width: 100%; padding: 10px; font-size: 13px; font-weight: 600; color: #999;
+    text-align: center; margin-top: 4px;
+  }
+  .course-modal-cancel:hover { color: #666; }
+
+  /* === PAYMENT MODAL === */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none;
+    align-items: center; justify-content: center; z-index: 1000;
+    backdrop-filter: blur(2px);
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 16px; padding: 32px; text-align: center;
+    min-width: 340px; box-shadow: 0 24px 80px rgba(0,0,0,0.25);
+  }
+  .modal-box h3 { font-size: 18px; font-weight: 700; color: #666; }
+  .modal-box .modal-amount { font-size: 40px; font-weight: 800; color: #1a1a1a; margin: 16px 0; }
+  .modal-box .modal-btn {
+    width: 100%; padding: 14px; border-radius: 10px; font-size: 16px; font-weight: 700;
+    margin-top: 8px; transition: all 150ms ease;
+  }
+  .modal-box .complete-btn { background: #00c853; color: #fff; }
+  .modal-box .complete-btn:hover { background: #00a844; }
+  .modal-box .new-sale-btn { background: #1a1a1a; color: #fff; display: none; }
+  .modal-box .new-sale-btn:hover { background: #333; }
+  .modal-box .close-modal-btn { color: #999; font-size: 13px; margin-top: 12px; font-weight: 600; }
+  .modal-success-check {
+    width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%;
+    background: #00c853; display: none; align-items: center; justify-content: center;
+  }
+  .modal-success-check svg { width: 32px; height: 32px; fill: #fff; }
+
+  /* === TOAST === */
+  .toast {
+    position: fixed; bottom: 70px; right: 20px; transform: translateY(20px);
+    background: #333; color: #fff; padding: 10px 20px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; opacity: 0; transition: all 300ms ease;
+    z-index: 999; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 1000px) {
+    .left-panel { width: 200px; }
+    .right-panel { width: 280px; }
+    .groups-grid { grid-template-columns: repeat(2, 1fr); }
+    .items-grid { grid-template-columns: repeat(2, 1fr); }
+    .action-tiles-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+  <script type="application/ld+json">
+{
+  "@context": "urn:goose.ai:schema",
+  "@type": "GooseApp",
+  "name": "square-register-pos",
+  "description": "Square Register POS with dark/black theme replacing orange branding accents",
+  "width": 1440,
+  "height": 900,
+  "resizable": true,
+  "mcpServers": [
+    "apps"
+  ]
+}
+  </script>
+  <script type="application/x-goose-prd">
+Build a single-file HTML prototype that recreates the Square Register POS interface for a restaurant with a coursing-based order management system.
+
+# LAYOUT
+Three-column layout filling the full viewport (100vw x 100vh, no scrolling on the body):
+
+Body uses `display: flex; flex-direction: column; height: 100vh; overflow: hidden;`
+- Top bar: 44px, flex-shrink: 0
+- Main content: flex: 1, display: flex, overflow: hidden
+  - Left panel: width 240px, flex-shrink: 0
+  - Center panel: flex: 1, overflow-y: auto
+  - Right panel: width 320px, flex-shrink: 0
+- Bottom nav: 56px, flex-shrink: 0
+
+## Top Bar (44px)
+- Full width, dark background (#0d0d1a) with subtle bottom border (#2a2a3e)
+- Left: Square logo icon (white square outline), store name "Roman Ember", green online status dot
+- Center: Search icon (magnifying glass SVG) and library/grid icon
+- Right: Pre-auth/card icon, current time (HH:MM format, updating every second), Wi-Fi SVG icon
+
+## Column 1 - Left Calculator Keypad Panel (240px wide)
+- White background (#fff) with right border (#e0e0e0)
+- Header: "✕ Keypad" with close icon on left and "Keypad" title text
+- Display: bordered box showing current value right-aligned, large 28px bold text
+- Calculator-style grid (4 columns):
+  - Row 1: AC, ⌫ (backspace), ±, %
+  - Row 2: 7, 8, 9, ÷
+  - Row 3: 4, 5, 6, ×
+  - Row 4: 1, 2, 3, −
+  - Row 5: 0, . (decimal), = (dark/black #1a1a1a, white text), +
+- Button styles: ~52px height, 4px gap, number keys #f0f0f0, operator keys white with border, function keys #f0f0f0 grey text
+- "Add custom amount" button below grid: full width, light grey, rounded
+- Settings gear icon at bottom
+
+## Column 2 - Center Menu Panel (flexible width)
+- Light grey background (#f5f5f5), main browsing area
+- Two states: "groups view" and "items view"
+
+### Groups View (default):
+- 4-column grid of menu group tiles with 8px gaps, 12px padding
+- Each tile: full gradient background, 8px border-radius, ~100px min-height
+- Category emoji icon in top-left corner (white, semi-transparent)
+- Category name in white bold text at bottom-left
+- Item count below name in smaller white text (e.g., "6 items")
+- Hover: translateY(-2px) lift with deeper shadow
+- Groups: Starters, Mains, Desserts, Hot Drinks, Cold Drinks, Water, Beer, Pastries, Combos
+
+### Items View:
+- Back arrow button (40x40px, rounded, white bg, 1px border) + group name header
+- 3-column grid of item cards with name and price (black text, not blue)
+- Item card hover: black border (#1a1a1a) instead of blue
+- Click item → adds directly to active course
+- Back arrow returns to groups view
+
+### Bottom Action Tiles (below menu grid):
+- Light grey background (#f5f5f5) with top border (#e0e0e0)
+- 3-column grid of action tiles
+- **Featured "Set Menu" tiles**: dark/black background (#1a1a1a), white text, 🍽 icon
+- Other action tiles: white background with soft border and shadow
+- Hover: translateY(-1px) with deeper shadow, pressed: scale(0.97)
+
+## Column 3 - Right Coursing Panel (320px wide)
+- White background (#fff) with left border (#e0e0e0)
+- Header top row: "New Sale" title (16px bold) on left, printer/receipt SVG icon button on right
+- Tab bar below: left-aligned tabs — Bill (active) | Actions | Guest
+  - Active tab: black text, bold, 2px black bottom border
+  - Inactive tabs: grey text (#888), no border
+- Scrollable course list with 12px gap between cards, 4 course blocks
+- Each course block: white background, 1px solid #e0e0e0 border, 8px border-radius
+- Active course: black border (#1a1a1a), "Adding here" badge in black text on light grey bg
+- Course header hover: black text (#1a1a1a)
+- Empty state: "No items yet" in italic light grey (#bbb)
+
+### Item Rows in Courses:
+- Regular items: name (left), quantity badge (dark #1a1a1a bg) if >1, price right-aligned
+- Set menu parent: name + price in respective course
+- Set menu children: item name + dark grey "Set" tag badge (grey bg, dark text), price "Incl."
+- **Hold/Fire toggle per item**: fire icon keeps orange (functional), hold icon red
+- Removing set menu parent or any child cascades removal of all linked items
+
+- Footer: Totals (Subtotal ex VAT, VAT 20%, Total)
+- Print button: light grey outlined pill shape
+- Pay button: SOLID BLACK (#1a1a1a) background, white text, pill shape
+- Send button: full width, 48px height, #1a1a1a background, white bold text
+
+## Bottom Navigation Bar (56px)
+- White background, top border (1px solid #e0e0e0)
+- Icon-above-label layout for each tab
+- Items: Log out (orange circle avatar "AM"), Floor plan, Menu (ACTIVE), Orders, Transactions, More
+- Active "Menu" item: dark pill background (#1a1a1a), white text/icon, 8px border-radius
+- Inactive items: grey text (#999) and grey icons
+
+# FUNCTIONALITY
+(All functionality unchanged from original — no JS logic changes)
+
+## Menu Data, Course Selection, Set Menu Flow, Hold/Fire System, Send Order, Calculator Keypad, Totals Calculation, Payment Flow
+All remain identical to original implementation.
+
+# VISUAL STYLE (Updated)
+- Font: system-ui, -apple-system, sans-serif
+- PRIMARY ACTION COLOR: #1a1a1a (black) — replaces orange for all buttons, borders, active states
+- Dark top bar: #0d0d1a
+- Send/equals/pay buttons: #1a1a1a (black)
+- Fire/hold toggle icons: KEEP orange (#FF6C00) for fire icon only (functional, not branding)
+- Hold icon: red (#d32f2f)
+- Cards: #fff with subtle borders
+- Border radius: 6-8px buttons, 8px cards, 20px pill buttons (Print/Pay)
+- Active course border: #1a1a1a (black)
+- Set menu tags: dark text on light grey background
+- Item prices: black (#1a1a1a) instead of blue
+- Item card hover border: black (#1a1a1a) instead of blue
+- All interactive elements: 150ms ease transitions
+- Active press: scale(0.97)
+- Touch targets: minimum 44px
+- All SVG icons inline
+- GBP (£) currency, 2 decimal places
+- Bottom nav: icon-above-label stacked layout
+
+# MENU GROUP TILE GRADIENTS (unchanged)
+- Starters: warm orange (#ff9a56 → #ff6b35)
+- Mains: rich red (#e53935 → #b71c1c)
+- Desserts: pink/magenta (#f06292 → #ad1457)
+- Hot Drinks: brown/coffee (#8d6e63 → #4e342e)
+- Cold Drinks: cyan/teal (#26c6da → #00838f)
+- Water: light blue (#81d4fa → #4fc3f7)
+- Beer: amber/gold (#ffca28 → #f9a825)
+- Pastries: warm beige/tan (#d7ccc8 → #a1887f)
+- Combos: purple (#ab47bc → #6a1b9a)
+
+# RESPONSIVE
+- At <1000px: left panel 200px, right panel 280px, grids become 2-column
+
+# CONSTRAINTS
+- Single HTML file, all CSS and JS inline
+- No external JS dependencies
+- SVG icons for all iconography (except category emoji icons on tiles)
+- Touch-friendly, feels like real POS hardware
+- No body scrollbars, everything fits viewport
+  </script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div class="top-bar-left">
+    <div class="square-logo"></div>
+    <span class="store-name">Roman Ember</span>
+    <span class="online-dot"></span>
+  </div>
+  <div class="top-bar-center">
+    <span class="top-bar-center-icon" onclick="showToast('Search — coming soon')">
+      <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+    </span>
+    <span class="top-bar-center-icon" onclick="showToast('Library — coming soon')">
+      <svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg>
+    </span>
+  </div>
+  <div class="top-bar-right">
+    <span class="top-bar-icon" onclick="showToast('Pre-auth — coming soon')">
+      <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z" fill="#aaa"/></svg>
+    </span>
+    <span class="clock" id="clock">12:51</span>
+    <span class="top-bar-icon">
+      <svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z" fill="#aaa"/></svg>
+    </span>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main-layout">
+
+  <!-- LEFT KEYPAD -->
+  <div class="left-panel">
+    <div class="keypad-header">
+      <button class="keypad-close-btn" onclick="showToast('Keypad always visible')">✕</button>
+      <span class="keypad-header-title">Keypad</span>
+    </div>
+    <div class="keypad-display-wrap">
+      <div class="keypad-display-value" id="customAmount">0</div>
+    </div>
+    <div class="calc-grid">
+      <button class="calc-btn func" onclick="keyClear()">AC</button>
+      <button class="calc-btn func backspace-btn" onclick="keyBackspace()">
+        <svg viewBox="0 0 24 24"><path d="M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-3 12.59L17.59 17 14 13.41 10.41 17 9 15.59 12.59 12 9 8.41 10.41 7 14 10.59 17.59 7 19 8.41 15.41 12 19 15.59z" fill="#666"/></svg>
+      </button>
+      <button class="calc-btn func" onclick="keyPercent()">±</button>
+      <button class="calc-btn func" onclick="keyPercent()">%</button>
+      <button class="calc-btn num" onclick="keyPress('7')">7</button>
+      <button class="calc-btn num" onclick="keyPress('8')">8</button>
+      <button class="calc-btn num" onclick="keyPress('9')">9</button>
+      <button class="calc-btn op" onclick="keyOp('/')">÷</button>
+      <button class="calc-btn num" onclick="keyPress('4')">4</button>
+      <button class="calc-btn num" onclick="keyPress('5')">5</button>
+      <button class="calc-btn num" onclick="keyPress('6')">6</button>
+      <button class="calc-btn op" onclick="keyOp('*')">×</button>
+      <button class="calc-btn num" onclick="keyPress('1')">1</button>
+      <button class="calc-btn num" onclick="keyPress('2')">2</button>
+      <button class="calc-btn num" onclick="keyPress('3')">3</button>
+      <button class="calc-btn op" onclick="keyOp('-')">−</button>
+      <button class="calc-btn num zero" onclick="keyPress('0')">0</button>
+      <button class="calc-btn num" onclick="keyPress('.')">.</button>
+      <button class="calc-btn equals" onclick="keyEquals()">=</button>
+      <button class="calc-btn op" onclick="keyOp('+')">+</button>
+    </div>
+    <button class="add-custom-btn" onclick="addCustomAmount()">Add custom amount</button>
+    <div class="left-panel-footer">
+      <svg class="gear-icon" viewBox="0 0 24 24" onclick="showToast('Settings coming soon')"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg>
+    </div>
+  </div>
+
+  <!-- CENTER PANEL — 3 fixed sections -->
+  <div class="center-panel">
+    <!-- TOP: Menu group tiles (fixed) -->
+    <div class="center-top" id="centerTop"></div>
+    <!-- MIDDLE: Browsable content (scrolls) -->
+    <div class="center-content" id="centerContent"></div>
+    <!-- BOTTOM: Action tiles (fixed, never scrolls) -->
+    <div class="center-bottom-actions" id="centerBottomActions"></div>
+  </div>
+
+  <!-- RIGHT PANEL — COURSING -->
+  <div class="right-panel">
+    <div class="right-header">
+      <div class="right-header-top">
+        <div class="right-header-title">New Sale</div>
+        <button class="right-header-icon" onclick="showToast('Receipt sent to printer')">
+          <svg viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
+        </button>
+      </div>
+      <div class="right-tabs">
+        <button class="right-tab active" onclick="setRightTab(this)">Bill</button>
+        <button class="right-tab" onclick="setRightTab(this); showToast('Actions — coming soon')">Actions</button>
+        <button class="right-tab" onclick="setRightTab(this); showToast('Guest — coming soon')">Guest</button>
+      </div>
+    </div>
+    <div class="course-list" id="courseList"></div>
+    <div class="right-footer">
+      <div class="right-totals" id="rightTotals">
+        <div class="right-total-row"><span>Subtotal (ex VAT)</span><span id="subtotal">£0.00</span></div>
+        <div class="right-total-row"><span>VAT (20%)</span><span id="tax">£0.00</span></div>
+        <div class="right-total-row total"><span>Total</span><span id="total">£0.00</span></div>
+      </div>
+      <div class="right-btn-row">
+        <button class="right-btn outline" onclick="showToast('Receipt sent to printer')">Print</button>
+        <button class="right-btn pay" id="payBtn" onclick="showPayModal()" disabled>Pay £0.00</button>
+      </div>
+      <button class="send-btn" onclick="sendOrder()">Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <button class="nav-item" onclick="setNav(this); showToast('Log out — coming soon')">
+    <span class="nav-avatar">AM</span>
+    <span class="nav-label">Log out</span>
+  </button>
+  <button class="nav-item" onclick="setNav(this); showToast('Floor plan — coming soon')">
+    <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 2h2v4h-2V4zm0 6h8v2h-8v-2zM4 4h4v8H4V4zm0 16v-6h6v6H4zm8 0v-4h8v4h-8z"/></svg></span>
+    <span class="nav-label">Floor plan</span>
+  </button>
+  <button class="nav-item active" onclick="setNav(this)">
+    <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg></span>
+    <span class="nav-label">Menu</span>
+  </button>
+  <button class="nav-item" onclick="setNav(this); showToast('Orders — coming soon')">
+    <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 2h5v6l-2.5-1.5L12 11V5z"/></svg></span>
+    <span class="nav-label">Orders</span>
+  </button>
+  <button class="nav-item" onclick="setNav(this); showToast('Transactions — coming soon')">
+    <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg></span>
+    <span class="nav-label">Transactions</span>
+  </button>
+  <button class="nav-item" onclick="setNav(this); showToast('More — coming soon')">
+    <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></span>
+    <span class="nav-label">More</span>
+  </button>
+</div>
+
+<!-- COURSE SELECTION MODAL -->
+<div class="course-modal-overlay" id="courseModal">
+  <div class="course-modal">
+    <h3>Add to which course?</h3>
+    <div class="course-modal-item" id="courseModalItemName"></div>
+    <div class="course-modal-btns">
+      <button class="course-modal-btn" onclick="assignToCourse('straightFire')">Straight fire</button>
+      <button class="course-modal-btn" onclick="assignToCourse('starters')">Starters</button>
+      <button class="course-modal-btn" onclick="assignToCourse('mains')">Mains</button>
+      <button class="course-modal-btn" onclick="assignToCourse('desserts')">Desserts</button>
+    </div>
+    <button class="course-modal-cancel" onclick="closeCourseModal()">Cancel</button>
+  </div>
+</div>
+
+<!-- PAYMENT MODAL -->
+<div class="modal-overlay" id="payModal">
+  <div class="modal-box">
+    <div class="modal-success-check" id="successIcon">
+      <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="#fff"/></svg>
+    </div>
+    <h3 id="modalTitle">Payment Due</h3>
+    <div class="modal-amount" id="modalAmount">£0.00</div>
+    <button class="modal-btn complete-btn" id="completeSaleBtn" onclick="completeSale()">Complete Sale</button>
+    <button class="modal-btn new-sale-btn" id="newSaleBtn" onclick="newSale()">New Sale</button>
+    <button class="modal-btn close-modal-btn" id="cancelModalBtn" onclick="closePayModal()">Cancel</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== MENU DATA =====
+var menuData = {
+  starters: [
+    { name: "Tomato Soup", price: 6.50 },
+    { name: "Burrata", price: 8.50 },
+    { name: "Calamari", price: 9.00 },
+    { name: "Bruschetta", price: 7.00 },
+    { name: "Prawn Cocktail", price: 9.50 },
+    { name: "Garlic Bread", price: 5.00 }
+  ],
+  mains: [
+    { name: "Ribeye Steak", price: 24.00 },
+    { name: "Sea Bass", price: 19.50 },
+    { name: "Wild Mushroom Risotto", price: 16.00 },
+    { name: "Chicken Parmigiana", price: 17.50 },
+    { name: "Lamb Shank", price: 22.00 },
+    { name: "Lobster Linguine", price: 26.00 }
+  ],
+  desserts: [
+    { name: "Tiramisu", price: 7.00 },
+    { name: "Chocolate Tart", price: 7.50 },
+    { name: "Lemon Posset", price: 6.50 },
+    { name: "Panna Cotta", price: 7.00 },
+    { name: "Affogato", price: 5.50 }
+  ],
+  hotDrinks: [
+    { name: "Espresso", price: 2.80 },
+    { name: "Cappuccino", price: 3.50 },
+    { name: "Latte", price: 3.50 },
+    { name: "Americano", price: 3.00 },
+    { name: "Hot Chocolate", price: 3.80 }
+  ],
+  coldDrinks: [
+    { name: "Coca-Cola", price: 3.00 },
+    { name: "Lemonade", price: 3.00 },
+    { name: "Orange Juice", price: 3.50 },
+    { name: "Iced Tea", price: 3.20 }
+  ],
+  water: [
+    { name: "Still Water", price: 2.50 },
+    { name: "Sparkling Water", price: 2.50 },
+    { name: "Still Water (750ml)", price: 4.50 },
+    { name: "Sparkling Water (750ml)", price: 4.50 }
+  ],
+  beer: [
+    { name: "Peroni", price: 5.50 },
+    { name: "Moretti", price: 5.50 },
+    { name: "IPA", price: 6.00 },
+    { name: "Craft Lager", price: 6.50 }
+  ],
+  pastries: [
+    { name: "Croissant", price: 3.50 },
+    { name: "Pain au Chocolat", price: 3.80 },
+    { name: "Cannoli", price: 4.50 },
+    { name: "Almond Biscotti", price: 3.00 }
+  ],
+  combos: [
+    { name: "Lunch Special", price: 14.00 },
+    { name: "Date Night", price: 55.00 },
+    { name: "Family Feast", price: 65.00 }
+  ]
+};
+
+var groupMeta = {
+  starters:  { label: "Starters",   icon: "\uD83C\uDF7D", color: "#c07050" },
+  mains:     { label: "Mains",      icon: "\uD83E\uDD69", color: "#a84040" },
+  desserts:  { label: "Desserts",   icon: "\uD83C\uDF70", color: "#b05870" },
+  hotDrinks: { label: "Hot Drinks", icon: "\u2615",       color: "#685048" },
+  coldDrinks:{ label: "Cold Drinks",icon: "\uD83E\uDDCA", color: "#408898" },
+  water:     { label: "Water",      icon: "\uD83D\uDCA7", color: "#5890a8" },
+  beer:      { label: "Beer",       icon: "\uD83C\uDF7A", color: "#b89830" },
+  pastries:  { label: "Pastries",   icon: "\uD83E\uDD50", color: "#988880" },
+  combos:    { label: "Combos",     icon: "\uD83D\uDCE6", color: "#704890" }
+};
+
+// ===== COURSING STATE =====
+var courses = {
+  straightFire: { label: "Straight fire", items: [] },
+  starters:     { label: "Starters",      items: [] },
+  mains:        { label: "Mains",         items: [] },
+  desserts:     { label: "Desserts",       items: [] }
+};
+var courseOrder = ['straightFire', 'starters', 'mains', 'desserts'];
+var nextItemId = 1;
+var nextSetMenuId = 1;
+// Calculator state
+var keypadValue = '';
+var keypadHasDecimal = false;
+var calcStoredValue = null;
+var calcPendingOp = null;
+var calcWaitingForNext = false;
+var setMenuState = null;
+var orderNumber = 1042;
+var pendingItem = null;
+var activeCourseKey = 'straightFire';
+
+// ===== CLOCK =====
+function updateClock() {
+  var now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ===== KEYPAD (full calculator) =====
+function keyPress(val) {
+  if (calcWaitingForNext) {
+    keypadValue = '';
+    keypadHasDecimal = false;
+    calcWaitingForNext = false;
+  }
+  if (val === '.') {
+    if (keypadHasDecimal) return;
+    keypadHasDecimal = true;
+    if (keypadValue === '') keypadValue = '0';
+    keypadValue += '.';
+  } else {
+    if (keypadHasDecimal) {
+      var parts = keypadValue.split('.');
+      if (parts[1] && parts[1].length >= 2) return;
+    }
+    if (keypadValue.length >= 10) return;
+    keypadValue += val;
+  }
+  updateKeypadDisplay();
+}
+function keyBackspace() {
+  if (keypadValue.length === 0) return;
+  var removed = keypadValue.slice(-1);
+  if (removed === '.') keypadHasDecimal = false;
+  keypadValue = keypadValue.slice(0, -1);
+  updateKeypadDisplay();
+}
+function keyClear() {
+  keypadValue = '';
+  keypadHasDecimal = false;
+  calcStoredValue = null;
+  calcPendingOp = null;
+  calcWaitingForNext = false;
+  updateKeypadDisplay();
+}
+function calcPerform(a, op, b) {
+  switch (op) {
+    case '+': return a + b;
+    case '-': return a - b;
+    case '*': return a * b;
+    case '/': return b !== 0 ? a / b : 0;
+    default: return b;
+  }
+}
+function keyOp(op) {
+  var current = parseFloat(keypadValue || '0');
+  if (calcStoredValue !== null && calcPendingOp && !calcWaitingForNext) {
+    var result = calcPerform(calcStoredValue, calcPendingOp, current);
+    calcStoredValue = result;
+    keypadValue = String(parseFloat(result.toFixed(10)));
+    keypadHasDecimal = keypadValue.indexOf('.') >= 0;
+    updateKeypadDisplay();
+  } else {
+    calcStoredValue = current;
+  }
+  calcPendingOp = op;
+  calcWaitingForNext = true;
+}
+function keyPercent() {
+  var current = parseFloat(keypadValue || '0');
+  if (calcStoredValue !== null) {
+    keypadValue = String(parseFloat((calcStoredValue * current / 100).toFixed(10)));
+  } else {
+    keypadValue = String(parseFloat((current / 100).toFixed(10)));
+  }
+  keypadHasDecimal = keypadValue.indexOf('.') >= 0;
+  updateKeypadDisplay();
+}
+function keyEquals() {
+  if (calcStoredValue !== null && calcPendingOp) {
+    var current = parseFloat(keypadValue || '0');
+    var result = calcPerform(calcStoredValue, calcPendingOp, current);
+    keypadValue = String(parseFloat(result.toFixed(10)));
+    keypadHasDecimal = keypadValue.indexOf('.') >= 0;
+    calcStoredValue = null;
+    calcPendingOp = null;
+    calcWaitingForNext = true;
+    updateKeypadDisplay();
+  }
+}
+function updateKeypadDisplay() {
+  var display = document.getElementById('customAmount');
+  if (keypadValue === '') {
+    display.textContent = '0';
+  } else {
+    display.textContent = keypadValue;
+  }
+}
+function addCustomAmount() {
+  var val = parseFloat(keypadValue || '0');
+  if (val === 0 || isNaN(val)) { showToast('Enter an amount first'); return; }
+  var price = val;
+  onItemTap('Custom Item', price);
+  keypadValue = '';
+  keypadHasDecimal = false;
+  updateKeypadDisplay();
+}
+
+// ===== NAV =====
+function setNav(el) {
+  document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+  el.classList.add('active');
+}
+
+// ===== RIGHT TABS =====
+function setRightTab(el) {
+  document.querySelectorAll('.right-tab').forEach(function(t) { t.classList.remove('active'); });
+  el.classList.add('active');
+}
+
+// ===== TOAST =====
+var toastTimer = null;
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { t.classList.remove('show'); }, 2000);
+}
+
+// ===== CENTER PANEL RENDERING =====
+
+// Render action tiles into bottom section (always visible)
+// Build action tiles HTML (returns string, no DOM target)
+function buildActionTilesHTML() {
+  var html = '<div class="action-tiles-grid">';
+  // PRIMARY — Prix Fixe menus
+  for (var p = 0; p < prixFixeMenus.length; p++) {
+    var pf = prixFixeMenus[p];
+    html += '<button class="action-tile featured" onclick="startSetMenu(\'' + pf.id + '\')">' +
+      '<span class="action-tile-icon">\uD83C\uDF7D</span>' +
+      '<span class="action-tile-label">' + pf.name + '</span>' +
+      '<span class="action-tile-sub">' + (pf.desc || '') + '</span>' +
+      '<span class="action-tile-sub">\u00A3' + pf.price.toFixed(2) + '</span>' +
+    '</button>';
+  }
+  // SECONDARY — standard actions
+  var secondary = [
+    { icon: '\u2295', label: 'Service charge' },
+    { icon: '\u2197', label: 'Move' },
+    { icon: '\uD83C\uDF81', label: 'Comp bill' },
+    { icon: '\u2702', label: 'Split bill' }
+  ];
+  for (var s = 0; s < secondary.length; s++) {
+    var sa = secondary[s];
+    html += '<button class="action-tile secondary" onclick="showToast(\'' + sa.label + ' \u2014 coming soon\')">' +
+      '<span class="action-tile-icon">' + sa.icon + '</span>' +
+      '<span class="action-tile-label">' + sa.label + '</span>' +
+    '</button>';
+  }
+  // TERTIARY — low emphasis
+  var tertiary = [
+    { icon: '\uD83C\uDF7D', label: 'Eat in' },
+    { icon: '\uD83E\uDD61', label: 'Takeaway' },
+    { icon: '+', label: 'Custom qty' }
+  ];
+  for (var t = 0; t < tertiary.length; t++) {
+    var ta = tertiary[t];
+    html += '<button class="action-tile tertiary" onclick="showToast(\'' + ta.label + ' \u2014 coming soon\')">' +
+      '<span class="action-tile-icon">' + ta.icon + '</span>' +
+      '<span class="action-tile-label">' + ta.label + '</span>' +
+    '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+// Render categories + actions as ONE continuous surface
+function renderGroupsView() {
+  setMenuState = null;
+  activePrixFixe = null;
+  var content = document.getElementById('centerContent');
+
+  var html = '<div class="groups-grid">';
+  var keys = Object.keys(groupMeta);
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var meta = groupMeta[key];
+    var count = menuData[key] ? menuData[key].length : 0;
+    html += '<div class="group-card" onclick="renderItemsView(\'' + key + '\')" style="background:' + meta.color + ';">' +
+        '<span class="group-card-icon">' + meta.icon + '</span>' +
+        '<div class="group-card-name">' + meta.label + '</div>' +
+        '<div class="group-card-count">' + count + ' item' + (count !== 1 ? 's' : '') + '</div>' +
+    '</div>';
+  }
+  html += '</div>';
+  // Actions follow immediately below categories — same surface
+  html += buildActionTilesHTML();
+  content.innerHTML = html;
+}
+
+// Render item grid — replaces categories, actions stay below
+function renderItemsView(groupKey) {
+  var content = document.getElementById('centerContent');
+  var meta = groupMeta[groupKey];
+  var items = menuData[groupKey];
+
+  var html = '<div class="items-header">' +
+    '<button class="back-btn" onclick="renderGroupsView()"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="#333"/></svg></button>' +
+    '<h2>' + meta.label + '</h2>' +
+  '</div>' +
+  '<div class="items-grid">';
+  for (var i = 0; i < items.length; i++) {
+    var item = items[i];
+    var safeName = item.name.replace(/'/g, "\\'");
+    html += '<div class="item-card" onclick="onItemTap(\'' + safeName + '\', ' + item.price + ')">' +
+      '<div class="item-name">' + item.name + '</div>' +
+      '<div class="item-price">\u00A3' + item.price.toFixed(2) + '</div>' +
+    '</div>';
+  }
+  html += '</div>';
+  // NO action tiles in item view — clean, focused selection
+  content.innerHTML = html;
+}
+
+// ===== ACTIVE COURSE SELECTION =====
+function setActiveCourse(courseKey) {
+  activeCourseKey = courseKey;
+  renderCourses();
+}
+
+// ===== ADD ITEM DIRECTLY TO ACTIVE COURSE =====
+function onItemTap(name, price) {
+  var courseKey = activeCourseKey;
+  var courseItems = courses[courseKey].items;
+  var existing = null;
+  for (var i = 0; i < courseItems.length; i++) {
+    if (courseItems[i].type === 'item' && courseItems[i].name === name && !courseItems[i].setMenuId && !courseItems[i].sent) {
+      existing = courseItems[i];
+      break;
+    }
+  }
+  if (existing) {
+    existing.qty++;
+  } else {
+    var defaultState = (courseKey === 'straightFire') ? 'fire' : 'hold';
+    courseItems.push({ type: 'item', id: nextItemId++, name: name, price: price, qty: 1, state: defaultState, sent: false });
+  }
+  renderCourses();
+  showToast(name + ' \u2192 ' + courses[courseKey].label);
+}
+
+function showCourseModal(itemLabel) {
+  document.getElementById('courseModalItemName').textContent = itemLabel;
+  document.getElementById('courseModal').classList.add('show');
+}
+function closeCourseModal() {
+  document.getElementById('courseModal').classList.remove('show');
+  pendingItem = null;
+}
+function assignToCourse(courseKey) {
+  if (!pendingItem) return;
+  var courseItems = courses[courseKey].items;
+  var existing = null;
+  for (var i = 0; i < courseItems.length; i++) {
+    if (courseItems[i].type === 'item' && courseItems[i].name === pendingItem.name && !courseItems[i].setMenuId && !courseItems[i].sent) {
+      existing = courseItems[i]; break;
+    }
+  }
+  if (existing) { existing.qty++; }
+  else {
+    var defaultState = (courseKey === 'straightFire') ? 'fire' : 'hold';
+    courseItems.push({ type: 'item', id: nextItemId++, name: pendingItem.name, price: pendingItem.price, qty: 1, state: defaultState, sent: false });
+  }
+  closeCourseModal();
+  renderCourses();
+}
+
+// ===== HOLD / FIRE TOGGLE =====
+var svgFlame = '<svg viewBox="0 0 24 24"><path d="M12 23c-4.97 0-8-3.03-8-7.5 0-3.09 2.13-6.3 4.21-8.44.46-.47 1.24-.13 1.24.54 0 1.58.72 3.2 1.9 4.1.2.15.49.02.49-.22 0-2.2.82-5.38 3.08-7.93.36-.4 1-.15 1.04.37.22 2.77 1.12 5.14 2.93 6.88C20.09 12 21 14 21 15.5c0 4.47-4.03 7.5-9 7.5z"/></svg>';
+var svgStop = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>';
+
+function buildPillToggle(courseKey, itemId, state) {
+  var pillClass = 'fire-hold-pill state-' + state;
+  return '<div class="' + pillClass + '">' +
+    '<button class="pill-btn pill-fire" onclick="setItemState(\'' + courseKey + '\',' + itemId + ',\'fire\')" title="Fire">' + svgFlame + '</button>' +
+    '<span class="pill-divider"></span>' +
+    '<button class="pill-btn pill-hold" onclick="setItemState(\'' + courseKey + '\',' + itemId + ',\'hold\')" title="Hold">' + svgStop + '</button>' +
+  '</div>';
+}
+
+function buildCoursePill(courseKey, courseState) {
+  var cClass = 'course-fire-hold-pill cstate-' + courseState;
+  return '<div class="' + cClass + '">' +
+    '<button class="cpill-btn cpill-fire" onclick="fireAllInCourse(\'' + courseKey + '\')" title="Fire All">' + svgFlame + '</button>' +
+    '<span class="cpill-divider"></span>' +
+    '<button class="cpill-btn cpill-hold" onclick="holdAllInCourse(\'' + courseKey + '\')" title="Hold All">' + svgStop + '</button>' +
+  '</div>';
+}
+
+function setItemState(courseKey, itemId, newState) {
+  var items = courses[courseKey].items;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].id === itemId) { items[i].state = newState; break; }
+  }
+  renderCourses();
+}
+
+function holdAllInCourse(courseKey) {
+  var items = courses[courseKey].items;
+  for (var i = 0; i < items.length; i++) { items[i].state = 'hold'; }
+  showToast('All items in ' + courses[courseKey].label + ' on hold ⏸');
+  renderCourses();
+}
+
+function toggleItemState(courseKey, itemId) {
+  var items = courses[courseKey].items;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].id === itemId) {
+      items[i].state = items[i].state === 'fire' ? 'hold' : 'fire';
+      break;
+    }
+  }
+  renderCourses();
+}
+
+function fireAllInCourse(courseKey) {
+  var items = courses[courseKey].items;
+  for (var i = 0; i < items.length; i++) {
+    items[i].state = 'fire';
+  }
+  renderCourses();
+  showToast('All items in ' + courses[courseKey].label + ' set to fire \uD83D\uDD25');
+}
+
+// ===== 3-DOT COURSE MENU =====
+var openCourseMenuKey = null;
+
+function toggleCourseMenu(event, courseKey) {
+  event.stopPropagation();
+  if (openCourseMenuKey === courseKey) {
+    closeCourseMenus();
+    return;
+  }
+  closeCourseMenus();
+
+  var btn = event.currentTarget;
+  var rect = btn.getBoundingClientRect();
+  var items = courses[courseKey].items;
+  var hasItems = items.length > 0;
+  var hasUnsent = false, hasSent = false;
+  for (var ci = 0; ci < items.length; ci++) {
+    if (items[ci].sent) hasSent = true; else hasUnsent = true;
+  }
+  var repeatDisabled = !hasItems ? ' disabled' : '';
+  var clearDisabled = !hasUnsent ? ' disabled' : '';
+
+  var popover = document.createElement('div');
+  popover.className = 'course-popover';
+  popover.id = 'coursePopover';
+  var moveAllDisabled = !hasItems ? ' disabled' : '';
+  popover.innerHTML =
+    '<button class="course-popover-item' + repeatDisabled + '" onclick="event.stopPropagation();repeatAllInCourse(\'' + courseKey + '\')">' +
+      '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>' +
+      'Repeat all' +
+    '</button>' +
+    '<div class="course-popover-divider"></div>' +
+    '<button class="course-popover-item' + moveAllDisabled + '" onclick="event.stopPropagation();closeCourseMenus();showMoveAllPopover(event,\'' + courseKey + '\')">' +
+      '<svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>' +
+      'Move all to\u2026' +
+    '</button>' +
+    '<div class="course-popover-divider"></div>' +
+    '<button class="course-popover-item danger' + clearDisabled + '" onclick="event.stopPropagation();clearAllInCourse(\'' + courseKey + '\')">' +
+      '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>' +
+      'Clear all' +
+    '</button>';
+
+  var backdrop = document.createElement('div');
+  backdrop.className = 'course-popover-backdrop';
+  backdrop.id = 'coursePopoverBackdrop';
+  backdrop.onclick = function() { closeCourseMenus(); };
+
+  document.body.appendChild(backdrop);
+  document.body.appendChild(popover);
+
+  var popW = 170;
+  var top = rect.bottom + 4;
+  var left = rect.right - popW;
+  if (left < 8) left = 8;
+  if (top + 120 > window.innerHeight) { top = rect.top - 120; }
+  popover.style.top = top + 'px';
+  popover.style.left = left + 'px';
+
+  requestAnimationFrame(function() { popover.classList.add('open'); });
+  openCourseMenuKey = courseKey;
+}
+
+function closeCourseMenus() {
+  openCourseMenuKey = null;
+  var popover = document.getElementById('coursePopover');
+  if (popover) popover.remove();
+  var backdrop = document.getElementById('coursePopoverBackdrop');
+  if (backdrop) backdrop.remove();
+}
+
+function repeatAllInCourse(courseKey) {
+  closeCourseMenus();
+  var items = courses[courseKey].items;
+  if (items.length === 0) { showToast('No items to repeat'); return; }
+
+  var defaultState = (courseKey === 'straightFire') ? 'fire' : 'hold';
+  var incremented = 0;
+  var duplicated = 0;
+  var setsRepeated = 0;
+
+  // Track set menu IDs we've already handled (to avoid double-processing)
+  var handledSetIds = {};
+
+  // PASS 1: Unsent regular items — increment qty
+  for (var u = 0; u < items.length; u++) {
+    var itm = items[u];
+    if (!itm.sent && !itm.setMenuId) {
+      itm.qty++;
+      incremented++;
+    }
+  }
+
+  // PASS 2: Unsent set menu items — increment qty for parent AND all children across all courses
+  for (var su = 0; su < items.length; su++) {
+    var sItm = items[su];
+    if (!sItm.sent && sItm.setMenuId && sItm.type === 'setMenuParent' && !handledSetIds[sItm.setMenuId]) {
+      handledSetIds[sItm.setMenuId] = true;
+      // Increment parent
+      sItm.qty++;
+      incremented++;
+      // Increment all children across all courses
+      for (var cc = 0; cc < courseOrder.length; cc++) {
+        var cItems = courses[courseOrder[cc]].items;
+        for (var ci = 0; ci < cItems.length; ci++) {
+          if (cItems[ci].setMenuId === sItm.setMenuId && cItems[ci].type === 'setMenuChild' && !cItems[ci].sent) {
+            cItems[ci].qty++;
+            incremented++;
+          }
+        }
+      }
+    }
+  }
+
+  // PASS 3: Sent regular items — duplicate as new unsent line
+  var sentRegular = [];
+  for (var sr = 0; sr < items.length; sr++) {
+    if (items[sr].sent && !items[sr].setMenuId) {
+      sentRegular.push(items[sr]);
+    }
+  }
+  for (var r = 0; r < sentRegular.length; r++) {
+    var src = sentRegular[r];
+    var newItem = {
+      type: src.type, id: nextItemId++, name: src.name, price: src.price,
+      qty: src.qty, state: defaultState, sent: false
+    };
+    var insertIdx = -1;
+    for (var f = 0; f < items.length; f++) {
+      if (items[f].id === src.id) { insertIdx = f; break; }
+    }
+    if (insertIdx >= 0) items.splice(insertIdx + 1, 0, newItem);
+    else items.push(newItem);
+    duplicated++;
+  }
+
+  // PASS 4: Sent set menu parents — clone full set as new unsent group
+  // Strategy: Find all sent parents in THIS course. For each unique set name,
+  // collect ALL setMenuIds, compute total visible qty, then find children
+  // across ALL courses and create a complete new unsent set group.
+  
+  // Step 4a: Collect all sent set parent IDs in this course
+  var sentSetParentIds = [];
+  for (var gp = 0; gp < items.length; gp++) {
+    if (items[gp].sent && items[gp].type === 'setMenuParent' && items[gp].setMenuId) {
+      // Skip if already handled by PASS 2
+      if (!handledSetIds[items[gp].setMenuId]) {
+        sentSetParentIds.push(items[gp]);
+        handledSetIds[items[gp].setMenuId] = true;
+      }
+    }
+  }
+
+  // Step 4b: Group by name (coalesced visible lines group by name)
+  var sentGroupsByName = {};
+  for (var sg = 0; sg < sentSetParentIds.length; sg++) {
+    var sp = sentSetParentIds[sg];
+    if (!sentGroupsByName[sp.name]) sentGroupsByName[sp.name] = { parents: [], setIds: {}, totalQty: 0 };
+    sentGroupsByName[sp.name].parents.push(sp);
+    sentGroupsByName[sp.name].setIds[sp.setMenuId] = true;
+    sentGroupsByName[sp.name].totalQty += sp.qty;
+  }
+
+  // Step 4c: For each coalesced group, create a complete new unsent set
+  for (var groupName in sentGroupsByName) {
+    if (!sentGroupsByName.hasOwnProperty(groupName)) continue;
+    var group = sentGroupsByName[groupName];
+    var repeatQty = group.totalQty;
+    var tmpl = group.parents[0];
+    var newSmId = nextSetMenuId++;
+
+    console.log('[REPEAT PASS 4] Set group:', groupName, 'totalQty:', repeatQty, 'setIds:', Object.keys(group.setIds));
+
+    // 4c-i: Create new unsent parent
+    items.push({
+      type: 'setMenuParent', id: nextItemId++, name: tmpl.name, price: tmpl.price,
+      qty: repeatQty, state: defaultState, sent: false, setMenuId: newSmId
+    });
+    duplicated++;
+
+    // 4c-ii: Find ALL sent children across ALL courses belonging to ANY of these setIds
+    // Deduplicate by (name + courseKey) to get one template per unique child dish per course
+    var childMap = {};
+    for (var ck = 0; ck < courseOrder.length; ck++) {
+      var cKey = courseOrder[ck];
+      var cItems = courses[cKey].items;
+      for (var ci = 0; ci < cItems.length; ci++) {
+        var child = cItems[ci];
+        if (child.type === 'setMenuChild' && child.sent && group.setIds[child.setMenuId]) {
+          var dedupKey = child.name + '||' + cKey;
+          if (!childMap[dedupKey]) {
+            childMap[dedupKey] = { name: child.name, courseKey: cKey };
+          }
+        }
+      }
+    }
+
+    console.log('[REPEAT PASS 4] Found child templates:', Object.keys(childMap));
+
+    // 4c-iii: Create one new unsent child per unique dish, ALL with repeatQty
+    for (var cmKey in childMap) {
+      if (!childMap.hasOwnProperty(cmKey)) continue;
+      var ct = childMap[cmKey];
+      var targetItems = courses[ct.courseKey].items;
+      var childState = (ct.courseKey === 'straightFire') ? 'fire' : 'hold';
+      targetItems.push({
+        type: 'setMenuChild', id: nextItemId++, name: ct.name, price: 0,
+        qty: repeatQty, state: childState, sent: false, setMenuId: newSmId
+      });
+      duplicated++;
+      console.log('[REPEAT PASS 4] Created child:', ct.name, 'in', ct.courseKey, 'qty:', repeatQty);
+    }
+    setsRepeated++;
+  }
+
+  renderCourses();
+  var parts = [];
+  if (incremented > 0) parts.push(incremented + ' items +1 qty');
+  if (setsRepeated > 0) parts.push(setsRepeated + ' set' + (setsRepeated > 1 ? 's' : '') + ' duplicated');
+  if (duplicated > 0 && setsRepeated === 0) parts.push(duplicated + ' sent duplicated');
+  showToast('Repeated ' + parts.join(', ') + ' in ' + courses[courseKey].label);
+}
+
+function clearAllInCourse(courseKey) {
+  closeCourseMenus();
+  var items = courses[courseKey].items;
+
+  var unsentCount = 0;
+  for (var c = 0; c < items.length; c++) {
+    if (!items[c].sent) unsentCount++;
+  }
+
+  if (unsentCount === 0) {
+    showToast('No unsent items to clear');
+    return;
+  }
+
+  var kept = [];
+  for (var k = 0; k < items.length; k++) {
+    if (items[k].sent) kept.push(items[k]);
+  }
+  courses[courseKey].items = kept;
+
+  renderCourses();
+  showToast('Cleared ' + unsentCount + ' unsent item' + (unsentCount !== 1 ? 's' : '') + ' from ' + courses[courseKey].label);
+}
+
+// ===== COURSE RENDERING =====
+function renderCourses() {
+  var container = document.getElementById('courseList');
+  var html = '';
+  for (var c = 0; c < courseOrder.length; c++) {
+    var key = courseOrder[c];
+    var course = courses[key];
+
+    var hasItems = course.items.length > 0;
+    var hasHeld = false;
+    for (var h = 0; h < course.items.length; h++) {
+      if (course.items[h].state === 'hold') { hasHeld = true; break; }
+    }
+
+    var allSent = hasItems;
+    var anySent = false;
+    for (var s = 0; s < course.items.length; s++) {
+      if (!course.items[s].sent) allSent = false;
+      if (course.items[s].sent) anySent = true;
+    }
+    var statusText = !hasItems ? 'Unsent' : (allSent ? 'Sent' : (anySent ? 'Partially sent' : 'Unsent'));
+
+    var allFire = hasItems, allHold = hasItems;
+    for (var cs = 0; cs < course.items.length; cs++) {
+      if (course.items[cs].state !== 'fire') allFire = false;
+      if (course.items[cs].state !== 'hold') allHold = false;
+    }
+    var courseState = !hasItems ? 'fire' : (allHold ? 'hold' : 'fire');
+
+    var isActive = (key === activeCourseKey);
+    html += '<div class="course-block' + (isActive ? ' active-course' : '') + '">';
+    html += '<div class="course-block-header">' +
+      '<div class="course-block-left" onclick="setActiveCourse(\'' + key + '\')">' +
+        '<div class="course-block-name">' + course.label + '</div>' +
+        '<div class="course-block-status">' + statusText + '</div>' +
+        '<span class="course-active-badge">Adding here</span>' +
+      '</div>' +
+      '<div class="course-header-actions">' +
+        (hasItems ? buildCoursePill(key, courseState) : '') +
+        '<button class="course-menu-btn" onclick="toggleCourseMenu(event, \'' + key + '\')">\u22EF</button>' +
+      '</div>' +
+    '</div>';
+
+    if (course.items.length === 0) {
+      html += '<div class="course-empty">No items yet</div>';
+    } else {
+      // Build coalesced visible lines:
+      // - setMenuParent: NEVER coalesce (each parent is its own line, keyed by id)
+      // - setMenuChild: coalesce by (name + sent + state) — NOT by setMenuId
+      // - regular items: coalesce by (name + sent + state)
+      var visLines = [];
+      var visMap = {};
+      for (var vi = 0; vi < course.items.length; vi++) {
+        var vItem = course.items[vi];
+        if (vItem.type === 'setMenuParent') {
+          // Parents: always separate
+          visLines.push({
+            type: 'setMenuParent', name: vItem.name, price: vItem.price,
+            qty: vItem.qty, state: vItem.state, sent: vItem.sent,
+            id: vItem.id, setMenuId: vItem.setMenuId, ids: [vItem.id]
+          });
+        } else {
+          // Children and regular items: coalesce by name+type+sent+state
+          var vKey = vItem.type + '|' + vItem.name + '|' + (vItem.sent ? 's' : 'u') + '|' + vItem.state;
+          if (visMap[vKey] !== undefined) {
+            visLines[visMap[vKey]].qty += vItem.qty;
+            visLines[visMap[vKey]].ids.push(vItem.id);
+            // Collect all setMenuIds for children
+            if (vItem.setMenuId && visLines[visMap[vKey]].setMenuIds.indexOf(vItem.setMenuId) < 0) {
+              visLines[visMap[vKey]].setMenuIds.push(vItem.setMenuId);
+            }
+          } else {
+            visMap[vKey] = visLines.length;
+            visLines.push({
+              type: vItem.type, name: vItem.name, price: vItem.price || 0,
+              qty: vItem.qty, state: vItem.state, sent: vItem.sent,
+              id: vItem.id, setMenuId: vItem.setMenuId || 0,
+              setMenuIds: vItem.setMenuId ? [vItem.setMenuId] : [],
+              ids: [vItem.id]
+            });
+          }
+        }
+      }
+
+      html += '<div class="course-items-list">';
+      for (var vl = 0; vl < visLines.length; vl++) {
+        var line = visLines[vl];
+        var isHeld = line.state === 'hold';
+        var rowClass = 'course-item-row' + (isHeld ? ' held' : '') + (line.sent ? ' sent-item' : '');
+
+        if (line.type === 'setMenuParent') {
+          // Compute effective state from children across all courses
+          var childStates = [];
+          for (var cc = 0; cc < courseOrder.length; cc++) {
+            var cItems = courses[courseOrder[cc]].items;
+            for (var ci = 0; ci < cItems.length; ci++) {
+              if (cItems[ci].setMenuId === line.setMenuId && cItems[ci].type === 'setMenuChild') {
+                childStates.push(cItems[ci].state);
+              }
+            }
+          }
+          var parentEffectiveState = line.state;
+          if (childStates.length > 0) {
+            var pAllFire = childStates.every(function(s) { return s === 'fire'; });
+            var pAllHold = childStates.every(function(s) { return s === 'hold'; });
+            parentEffectiveState = pAllFire ? 'fire' : (pAllHold ? 'hold' : line.state);
+          }
+          html += '<div class="' + rowClass + ' set-parent">' +
+            '<div class="course-item-left">' +
+              '<span class="course-item-name">' + line.name + '</span>' +
+            '</div>' +
+            '<span class="course-item-price">\u00A3' + (line.price * line.qty).toFixed(2) + '</span>' +
+            '<div class="course-item-actions">' +
+              buildPillToggle(key, line.id, parentEffectiveState) +
+              '<button class="course-item-more" onclick="showItemPopover(event,\'' + key + '\',' + line.id + ',\'setMenuParent\',' + line.setMenuId + ')">\u22EF</button>' +
+            '</div>' +
+          '</div>';
+        } else if (line.type === 'setMenuChild') {
+          // Check if next visible line is also a set child
+          var nextVis = (vl + 1 < visLines.length) ? visLines[vl + 1] : null;
+          var isLastChild = !nextVis || nextVis.type !== 'setMenuChild';
+          var childClass = isLastChild ? ' set-child-last' : '';
+          html += '<div class="' + rowClass + ' set-child' + childClass + '">' +
+            '<div class="course-item-left">' +
+              (line.qty > 1 ? '<span class="course-item-qty">' + line.qty + '</span>' : '') +
+              '<span class="course-item-name">' + line.name + '</span>' +
+              '<span class="set-menu-tag">Set</span>' +
+            '</div>' +
+            '<span class="course-item-price incl">Incl.</span>' +
+            '<div class="course-item-actions">' +
+              buildPillToggle(key, line.id, line.state) +
+              '<button class="course-item-more" onclick="showItemPopover(event,\'' + key + '\',' + line.id + ',\'setMenuChild\',' + line.setMenuId + ')">\u22EF</button>' +
+            '</div>' +
+          '</div>';
+        } else {
+          html += '<div class="' + rowClass + '">' +
+            '<div class="course-item-left">' +
+              (line.qty > 1 ? '<span class="course-item-qty">' + line.qty + '</span>' : '') +
+              '<span class="course-item-name">' + line.name + '</span>' +
+            '</div>' +
+            '<span class="course-item-price">\u00A3' + (line.price * line.qty).toFixed(2) + '</span>' +
+            '<div class="course-item-actions">' +
+              buildPillToggle(key, line.id, line.state) +
+              '<button class="course-item-more" onclick="showItemPopover(event,\'' + key + '\',' + line.id + ',\'item\',0)">\u22EF</button>' +
+            '</div>' +
+          '</div>';
+        }
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+  container.innerHTML = html;
+  updateTotals();
+}
+
+function removeCourseItem(courseKey, itemId) {
+  var items = courses[courseKey].items;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].id === itemId) {
+      items.splice(i, 1);
+      break;
+    }
+  }
+  renderCourses();
+}
+
+// ===== ITEM-LEVEL POPOVER =====
+function showItemPopover(event, courseKey, itemId, itemType, setMenuId) {
+  event.stopPropagation();
+  closeItemPopover();
+  closeCourseMenus();
+
+  var btn = event.currentTarget;
+  var rect = btn.getBoundingClientRect();
+
+  var popover = document.createElement('div');
+  popover.className = 'item-popover';
+  popover.id = 'itemPopover';
+
+  var moveHtml = '<div class="item-popover-header">Move to</div>';
+  for (var c = 0; c < courseOrder.length; c++) {
+    var ck = courseOrder[c];
+    var label = courses[ck].label;
+    var isCurrentCourse = (ck === courseKey);
+    var cls = isCurrentCourse ? ' active-course' : '';
+    var checkSvg = isCurrentCourse
+      ? '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/></svg>';
+    if (isCurrentCourse) {
+      moveHtml += '<button class="item-popover-item active-course" disabled>' + checkSvg + label + ' (current)</button>';
+    } else {
+      moveHtml += '<button class="item-popover-item" onclick="event.stopPropagation();moveItemToCourse(\'' + courseKey + '\',' + itemId + ',\'' + ck + '\')">' + checkSvg + label + '</button>';
+    }
+  }
+
+  var removeHtml = '<div class="item-popover-divider"></div>';
+  if (itemType === 'setMenuParent') {
+    // Parent: remove entire set
+    removeHtml += '<button class="item-popover-item danger" onclick="event.stopPropagation();closeItemPopover();removeSetMenu(' + setMenuId + ')">' +
+      '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>' +
+      'Remove entire set</button>';
+  } else if (itemType === 'setMenuChild') {
+    // Child: remove only this item from set
+    removeHtml += '<button class="item-popover-item danger" onclick="event.stopPropagation();closeItemPopover();removeCourseItem(\'' + courseKey + '\',' + itemId + ')">' +
+      '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>' +
+      'Remove from set</button>';
+  } else {
+    removeHtml += '<button class="item-popover-item danger" onclick="event.stopPropagation();closeItemPopover();removeCourseItem(\'' + courseKey + '\',' + itemId + ')">' +
+      '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>' +
+      'Remove</button>';
+  }
+
+  popover.innerHTML = moveHtml + removeHtml;
+
+  var backdrop = document.createElement('div');
+  backdrop.className = 'course-popover-backdrop';
+  backdrop.id = 'itemPopoverBackdrop';
+  backdrop.onclick = function() { closeItemPopover(); };
+
+  document.body.appendChild(backdrop);
+  document.body.appendChild(popover);
+
+  var popW = 190;
+  var popH = 260;
+  var top = rect.bottom + 4;
+  var left = rect.right - popW;
+  if (left < 8) left = 8;
+  if (top + popH > window.innerHeight) top = rect.top - popH;
+  popover.style.top = top + 'px';
+  popover.style.left = left + 'px';
+
+  requestAnimationFrame(function() { popover.classList.add('open'); });
+}
+
+function closeItemPopover() {
+  var p = document.getElementById('itemPopover');
+  if (p) p.remove();
+  var b = document.getElementById('itemPopoverBackdrop');
+  if (b) b.remove();
+}
+
+function moveItemToCourse(fromCourseKey, itemId, toCourseKey) {
+  closeItemPopover();
+  var fromItems = courses[fromCourseKey].items;
+  var item = null;
+  var idx = -1;
+  for (var i = 0; i < fromItems.length; i++) {
+    if (fromItems[i].id === itemId) { item = fromItems[i]; idx = i; break; }
+  }
+  if (!item || idx < 0) return;
+
+  fromItems.splice(idx, 1);
+  if (!item.sent) {
+    item.state = (toCourseKey === 'straightFire') ? 'fire' : 'hold';
+  }
+  courses[toCourseKey].items.push(item);
+
+  renderCourses();
+  showToast(item.name + ' → ' + courses[toCourseKey].label);
+}
+
+// ===== BULK MOVE ALL =====
+function showMoveAllPopover(event, courseKey) {
+  event.stopPropagation();
+  closeCourseMenus();
+  closeItemPopover();
+
+  var btn = event.currentTarget;
+  var rect = btn.getBoundingClientRect();
+  var items = courses[courseKey].items;
+
+  var popover = document.createElement('div');
+  popover.className = 'item-popover';
+  popover.id = 'itemPopover';
+
+  var html = '<div class="item-popover-header">Move all to</div>';
+  for (var c = 0; c < courseOrder.length; c++) {
+    var ck = courseOrder[c];
+    if (ck === courseKey) continue;
+    html += '<button class="item-popover-item" onclick="event.stopPropagation();moveAllToCourse(\'' + courseKey + '\',\'' + ck + '\')">' +
+      '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/></svg>' +
+      courses[ck].label + '</button>';
+  }
+  popover.innerHTML = html;
+
+  var backdrop = document.createElement('div');
+  backdrop.className = 'course-popover-backdrop';
+  backdrop.id = 'itemPopoverBackdrop';
+  backdrop.onclick = function() { closeItemPopover(); };
+
+  document.body.appendChild(backdrop);
+  document.body.appendChild(popover);
+
+  var popW = 190;
+  var top = rect.bottom + 4;
+  var left = rect.right - popW;
+  if (left < 8) left = 8;
+  if (top + 200 > window.innerHeight) top = rect.top - 200;
+  popover.style.top = top + 'px';
+  popover.style.left = left + 'px';
+
+  requestAnimationFrame(function() { popover.classList.add('open'); });
+}
+
+function moveAllToCourse(fromKey, toKey) {
+  closeItemPopover();
+  var fromItems = courses[fromKey].items;
+  if (fromItems.length === 0) { showToast('No items to move'); return; }
+  var count = fromItems.length;
+  var defaultState = (toKey === 'straightFire') ? 'fire' : 'hold';
+  for (var i = 0; i < fromItems.length; i++) {
+    if (!fromItems[i].sent) {
+      fromItems[i].state = defaultState;
+    }
+    courses[toKey].items.push(fromItems[i]);
+  }
+  courses[fromKey].items = [];
+  renderCourses();
+  showToast('Moved ' + count + ' item' + (count !== 1 ? 's' : '') + ' → ' + courses[toKey].label);
+}
+
+// ===== SET MENU REMOVAL =====
+function removeSetMenu(setMenuId) {
+  for (var c = 0; c < courseOrder.length; c++) {
+    var key = courseOrder[c];
+    var items = courses[key].items;
+    for (var i = items.length - 1; i >= 0; i--) {
+      if (items[i].setMenuId === setMenuId) {
+        items.splice(i, 1);
+      }
+    }
+  }
+  renderCourses();
+  showToast('Set menu removed');
+}
+
+function getAllItems() {
+  var all = [];
+  for (var c = 0; c < courseOrder.length; c++) {
+    var items = courses[courseOrder[c]].items;
+    for (var i = 0; i < items.length; i++) {
+      all.push(items[i]);
+    }
+  }
+  return all;
+}
+
+function getTotalItemCount() {
+  var count = 0;
+  var all = getAllItems();
+  for (var i = 0; i < all.length; i++) { count += all[i].qty; }
+  return count;
+}
+
+function updateTotals() {
+  var totalInc = 0;
+  var all = getAllItems();
+  for (var i = 0; i < all.length; i++) {
+    totalInc += all[i].price * all[i].qty;
+  }
+  var net = totalInc / 1.2;
+  var vat = totalInc - net;
+
+  document.getElementById('subtotal').textContent = '\u00A3' + net.toFixed(2);
+  document.getElementById('tax').textContent = '\u00A3' + vat.toFixed(2);
+  document.getElementById('total').textContent = '\u00A3' + totalInc.toFixed(2);
+
+  var payBtn = document.getElementById('payBtn');
+  payBtn.textContent = 'Pay \u00A3' + totalInc.toFixed(2);
+  payBtn.disabled = totalInc === 0;
+}
+
+// ===== SEND ORDER =====
+function sendOrder() {
+  var fireCount = 0;
+  var holdCount = 0;
+  for (var c = 0; c < courseOrder.length; c++) {
+    var items = courses[courseOrder[c]].items;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].state === 'fire' && !items[i].sent) {
+        fireCount += items[i].qty;
+        items[i].sent = true;
+      } else if (items[i].state === 'hold') {
+        holdCount += items[i].qty;
+      }
+    }
+  }
+  if (fireCount === 0 && holdCount === 0) {
+    showToast('No items to send');
+    return;
+  }
+  if (fireCount === 0 && holdCount > 0) {
+    showToast('All items are on hold');
+    return;
+  }
+  var msg = 'Fired ' + fireCount + ' item' + (fireCount !== 1 ? 's' : '') + ' to kitchen \u2713';
+  if (holdCount > 0) {
+    msg += ' (' + holdCount + ' held)';
+  }
+  showToast(msg);
+  renderCourses();
+}
+
+// ===== PAYMENT MODAL =====
+function showPayModal() {
+  var totalInc = 0;
+  var all = getAllItems();
+  for (var i = 0; i < all.length; i++) { totalInc += all[i].price * all[i].qty; }
+  if (totalInc === 0) return;
+  document.getElementById('modalAmount').textContent = '\u00A3' + totalInc.toFixed(2);
+  document.getElementById('modalAmount').style.fontSize = '40px';
+  document.getElementById('modalTitle').textContent = 'Payment Due';
+  document.getElementById('successIcon').style.display = 'none';
+  document.getElementById('completeSaleBtn').style.display = 'block';
+  document.getElementById('newSaleBtn').style.display = 'none';
+  document.getElementById('cancelModalBtn').style.display = 'block';
+  document.getElementById('payModal').classList.add('show');
+}
+function closePayModal() {
+  document.getElementById('payModal').classList.remove('show');
+}
+function completeSale() {
+  for (var c = 0; c < courseOrder.length; c++) {
+    courses[courseOrder[c]].items = [];
+  }
+  renderCourses();
+  orderNumber++;
+  document.getElementById('modalTitle').textContent = 'Sale Complete';
+  document.getElementById('modalAmount').textContent = '';
+  document.getElementById('modalAmount').style.fontSize = '0';
+  document.getElementById('successIcon').style.display = 'flex';
+  document.getElementById('completeSaleBtn').style.display = 'none';
+  document.getElementById('cancelModalBtn').style.display = 'none';
+  document.getElementById('newSaleBtn').style.display = 'block';
+}
+function newSale() {
+  document.getElementById('modalAmount').style.fontSize = '';
+  document.getElementById('successIcon').style.display = 'none';
+  closePayModal();
+  showToast('Ready for new sale');
+}
+
+// ===== SET MENU FLOW =====
+var prixFixeMenus = [
+  {
+    id: 'pf32',
+    name: 'Prix Fixe',
+    desc: 'Starter + Main + Dessert',
+    price: 32.00,
+    steps: [
+      { key: 'starter', label: 'Starter', dataKey: 'starters', courseKey: 'starters', qty: 1 },
+      { key: 'main', label: 'Main', dataKey: 'mains', courseKey: 'mains', qty: 1 },
+      { key: 'dessert', label: 'Dessert', dataKey: 'desserts', courseKey: 'desserts', qty: 1 }
+    ]
+  },
+  {
+    id: 'pf40',
+    name: 'Prix Fixe Plus',
+    desc: '2 Starters + Main + Dessert',
+    price: 40.00,
+    steps: [
+      { key: 'starter', label: 'Starter', dataKey: 'starters', courseKey: 'starters', qty: 2 },
+      { key: 'main', label: 'Main', dataKey: 'mains', courseKey: 'mains', qty: 1 },
+      { key: 'dessert', label: 'Dessert', dataKey: 'desserts', courseKey: 'desserts', qty: 1 }
+    ]
+  }
+];
+var activePrixFixe = null;
+
+function startSetMenu(pfId) {
+  var pf = null;
+  for (var i = 0; i < prixFixeMenus.length; i++) {
+    if (prixFixeMenus[i].id === pfId) { pf = prixFixeMenus[i]; break; }
+  }
+  if (!pf) return;
+  activePrixFixe = pf;
+
+  var flat = [];
+  for (var s = 0; s < pf.steps.length; s++) {
+    var step = pf.steps[s];
+    for (var q = 0; q < step.qty; q++) {
+      flat.push({
+        key: step.key,
+        label: step.label + (step.qty > 1 ? ' ' + (q + 1) : ''),
+        shortLabel: step.label,
+        dataKey: step.dataKey,
+        courseKey: step.courseKey,
+        pickIndex: q
+      });
+    }
+  }
+
+  setMenuState = { pfConfig: pf, flatSteps: flat, stepIndex: 0, selections: [] };
+  renderSetMenuStep();
+}
+
+function cancelSetMenu() {
+  setMenuState = null;
+  activePrixFixe = null;
+  renderGroupsView();
+}
+
+function renderSetMenuStep() {
+  var content = document.getElementById('centerContent');
+  var s = setMenuState;
+  var pf = s.pfConfig;
+
+  if (s.stepIndex >= s.flatSteps.length) {
+    renderSetMenuConfirmation();
+    return;
+  }
+
+  var currentFlat = s.flatSteps[s.stepIndex];
+  var items = menuData[currentFlat.dataKey];
+
+  var stepperHtml = '<div class="stepper">';
+  for (var i = 0; i < s.flatSteps.length; i++) {
+    var fs = s.flatSteps[i];
+    var cls = i < s.stepIndex ? 'completed' : (i === s.stepIndex ? 'active' : '');
+    var circleContent = i < s.stepIndex
+      ? '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="#fff"/></svg>'
+      : String(i + 1);
+    stepperHtml += '<div class="step ' + cls + '">' +
+      '<div class="step-circle">' + circleContent + '</div>' +
+      '<span class="step-label">' + fs.label + '</span>' +
+    '</div>';
+    if (i < s.flatSteps.length - 1) {
+      stepperHtml += '<div class="step-line-wrap"><div class="step-line ' + (i < s.stepIndex ? 'completed' : '') + '"></div></div>';
+    }
+  }
+  stepperHtml += '</div>';
+
+  var itemsHtml = '<div class="items-grid">';
+  for (var j = 0; j < items.length; j++) {
+    var item = items[j];
+    var safeName = item.name.replace(/'/g, "\\'");
+    var alreadyPicked = false;
+    for (var ap = 0; ap < s.selections.length; ap++) {
+      if (s.selections[ap].courseKey === currentFlat.courseKey && s.selections[ap].name === item.name) {
+        alreadyPicked = true; break;
+      }
+    }
+    var disabledClass = alreadyPicked ? ' style="opacity:0.4;pointer-events:none;"' : '';
+    itemsHtml += '<div class="item-card"' + disabledClass + ' onclick="selectSetMenuItem(\'' + safeName + '\')">' +
+      '<div class="item-name">' + item.name + '</div>' +
+      '<div class="item-price">\u00A3' + item.price.toFixed(2) + '</div>' +
+    '</div>';
+  }
+  itemsHtml += '</div>';
+
+  content.innerHTML = '<div class="set-menu-flow">' +
+    '<div class="set-menu-top-bar">' +
+      '<button class="sm-cancel-top" onclick="cancelSetMenu()">\u2190 Cancel</button>' +
+      '<div class="sm-title-area">' +
+        '<h2>' + pf.name + '</h2>' +
+        '<div class="price-tag">\u00A3' + pf.price.toFixed(2) + '</div>' +
+      '</div>' +
+      '<div class="sm-spacer"></div>' +
+    '</div>' +
+    stepperHtml +
+    '<div class="set-menu-step-label">Choose ' + currentFlat.label + '</div>' +
+    '<div class="set-menu-items">' + itemsHtml + '</div>' +
+  '</div>';
+}
+
+function selectSetMenuItem(name) {
+  var s = setMenuState;
+  var currentFlat = s.flatSteps[s.stepIndex];
+  s.selections.push({ name: name, courseKey: currentFlat.courseKey, label: currentFlat.label });
+  s.stepIndex++;
+  renderSetMenuStep();
+}
+
+function renderSetMenuConfirmation() {
+  var content = document.getElementById('centerContent');
+  var s = setMenuState;
+  var pf = s.pfConfig;
+
+  var stepperHtml = '<div class="stepper">';
+  for (var i = 0; i < s.flatSteps.length; i++) {
+    stepperHtml += '<div class="step completed">' +
+      '<div class="step-circle"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="#fff"/></svg></div>' +
+      '<span class="step-label">' + s.flatSteps[i].label + '</span>' +
+    '</div>';
+    if (i < s.flatSteps.length - 1) {
+      stepperHtml += '<div class="step-line-wrap"><div class="step-line completed"></div></div>';
+    }
+  }
+  stepperHtml += '</div>';
+
+  var listHtml = '';
+  for (var j = 0; j < s.selections.length; j++) {
+    var sel = s.selections[j];
+    listHtml += '<div class="sm-confirm-item"><span class="sm-step-label">' + sel.label + '</span><span class="sm-item-name">' + sel.name + '</span></div>';
+  }
+
+  content.innerHTML = '<div class="set-menu-flow">' +
+    '<div class="set-menu-top-bar">' +
+      '<button class="sm-cancel-top" onclick="cancelSetMenu()">\u2190 Cancel</button>' +
+      '<div class="sm-title-area">' +
+        '<h2>' + pf.name + '</h2>' +
+        '<div class="price-tag">\u00A3' + pf.price.toFixed(2) + '</div>' +
+      '</div>' +
+      '<div class="sm-spacer"></div>' +
+    '</div>' +
+    stepperHtml +
+    '<div class="sm-confirm">' +
+      '<h3>Your Selections</h3>' +
+      '<div class="sm-confirm-list">' + listHtml + '</div>' +
+      '<div class="sm-choice-row">' +
+        '<button class="sm-choice-btn primary" onclick="finishSetMenu(true)">' +
+          '<span class="sm-choice-icon">\uD83D\uDCCB</span>' +
+          'Assign courses now' +
+          '<span class="sm-choice-sub">Distribute to Starters, Mains, Desserts</span>' +
+        '</button>' +
+        '<button class="sm-choice-btn secondary" onclick="finishSetMenu(false)">' +
+          '<span class="sm-choice-icon">\u26A1</span>' +
+          'Add to Straight fire' +
+          '<span class="sm-choice-sub">Course manually later</span>' +
+        '</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function finishSetMenu(assignCourses) {
+  var s = setMenuState;
+  var pf = s.pfConfig;
+  var smId = nextSetMenuId++;
+
+  var parentCourse = activeCourseKey;
+  var parentState = (parentCourse === 'straightFire') ? 'fire' : 'hold';
+  courses[parentCourse].items.push({
+    type: 'setMenuParent',
+    id: nextItemId++,
+    name: pf.name,
+    price: pf.price,
+    qty: 1,
+    state: parentState,
+    sent: false,
+    setMenuId: smId
+  });
+
+  if (assignCourses) {
+    for (var i = 0; i < s.selections.length; i++) {
+      var sel = s.selections[i];
+      var targetCourse = sel.courseKey;
+      var defaultState = (targetCourse === 'straightFire') ? 'fire' : 'hold';
+      courses[targetCourse].items.push({
+        type: 'setMenuChild',
+        id: nextItemId++,
+        name: sel.name,
+        price: 0,
+        qty: 1,
+        state: defaultState,
+        sent: false,
+        setMenuId: smId
+      });
+    }
+  } else {
+    for (var j = 0; j < s.selections.length; j++) {
+      var sel2 = s.selections[j];
+      courses[parentCourse].items.push({
+        type: 'setMenuChild',
+        id: nextItemId++,
+        name: sel2.name,
+        price: 0,
+        qty: 1,
+        state: parentState,
+        sent: false,
+        setMenuId: smId
+      });
+    }
+  }
+
+  renderCourses();
+  setMenuState = null;
+  activePrixFixe = null;
+  renderGroupsView();
+  var modeLabel = assignCourses ? 'coursed' : courses[parentCourse].label;
+  showToast(pf.name + ' added \u2192 ' + modeLabel + ' \u2713');
+}
+
+// ===== INIT =====
+renderGroupsView();
+renderCourses();
+</script>
+</body>
+</html>
